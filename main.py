@@ -22,11 +22,16 @@ def load_passage() -> str:
 def validate(passage: str) -> None:
     if not passage.strip():
         raise ValueError("passage.txt is empty or only white space")
+    if "\x00" in passage:
+        raise ValueError("passage.txt contains a NUL character")
     if len(passage) > MAX_CHARS:
         raise ValueError(
             f"passage.txt is {len(passage)} characters; the gate allows "
             f"1 to {MAX_CHARS}"
         )
+    # The gate reads the output as UTF-8; fail here, not in the grader,
+    # if the passage cannot be encoded exactly as written.
+    passage.encode("utf-8")
 
 
 def main() -> int:
@@ -35,8 +40,11 @@ def main() -> int:
     output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(output_dir, exist_ok=True)
     output_path = os.path.join(output_dir, "entry.txt")
-    with open(output_path, "w", encoding="utf-8", newline="") as handle:
-        handle.write(passage)
+    # Write bytes, not text, so no newline translation can alter the
+    # passage the loop returned; never chmod output_dir itself, which
+    # the grader owns.
+    with open(output_path, "wb") as handle:
+        handle.write(passage.encode("utf-8"))
     os.chmod(output_path, 0o644)
     return 0
 
